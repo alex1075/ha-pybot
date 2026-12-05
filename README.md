@@ -35,8 +35,8 @@ The **integration** is what Home Assistant treats as a conversation agent. It ne
 HA to see the registries, respect what's exposed to Assist, and call services as the person
 speaking. The **App** runs PyBot itself: about 640k lines of rules, around 120 MB of RAM, and
 seconds of pure-Python CPU on a hard question. Running that inside Core would hold Python's GIL
-and slow every automation while PyBot thinks. The integration on its own can still do the
-entities, weather, news, maps and web tools; it only needs the App for PyBot's chat.
+and slow every automation while PyBot thinks. Both are needed: the integration waits for the
+App at start-up and sends it everything the entity matcher and tools don't answer.
 
 ## What to expect
 
