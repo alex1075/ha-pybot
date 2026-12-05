@@ -12,6 +12,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .client import PyBotClient, PyBotError
 from .const import (
+    CONF_CONTROL,
     CONF_GOOGLE_KEY,
     CONF_LOG_TURNS,
     CONF_NEWS_FEED,
@@ -36,6 +37,7 @@ def _options_schema(hass, current: dict[str, Any]) -> vol.Schema:
         vol.Optional(CONF_NEWS_FEED, default=current.get(CONF_NEWS_FEED, DEFAULT_NEWS_FEED)):
             selector.TextSelector(selector.TextSelectorConfig(type=selector.TextSelectorType.URL)),
         vol.Optional(CONF_GOOGLE_KEY, description={"suggested_value": current.get(CONF_GOOGLE_KEY)}): PASSWORD,
+        vol.Optional(CONF_CONTROL, default=current.get(CONF_CONTROL, True)): bool,
         vol.Optional(CONF_WEB_LOOKUP, default=current.get(CONF_WEB_LOOKUP, True)): bool,
         vol.Optional(CONF_LOG_TURNS, default=current.get(CONF_LOG_TURNS, True)): bool,
     })

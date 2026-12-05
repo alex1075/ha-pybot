@@ -4,14 +4,19 @@
       "user": {
         "title": "Connect to the PyBot server",
         "description": "Install the **PyBot server** app first, then use the hostname shown on its Info page (for example `http://local-pybot:8765` or `http://<hash>-pybot:8765`).",
-        "data": {"url": "PyBot server URL", "token": "Token (only if set in the app)"}
+        "data": {
+          "url": "PyBot server URL",
+          "token": "Token (only if set in the app)"
+        }
       }
     },
     "error": {
       "cannot_connect": "Can't reach the PyBot server at that address.",
       "invalid_auth": "The PyBot server rejected the token."
     },
-    "abort": {"already_configured": "That PyBot server is already set up."}
+    "abort": {
+      "already_configured": "That PyBot server is already set up."
+    }
   },
   "options": {
     "step": {
@@ -22,11 +27,13 @@
           "news_feed": "Headlines RSS feed",
           "google_maps_api_key": "Google Maps API key (Routes + Places API New)",
           "web_lookup": "Look questions up online when PyBot doesn't know",
-          "log_turns": "Log every question and reply to pybot_assist_turns.jsonl"
+          "log_turns": "Log every question and reply to pybot_assist_turns.jsonl",
+          "control_entities": "Understand and control entities exposed to Assist"
         },
         "data_description": {
           "google_maps_api_key": "Optional. Enables travel times and 'nearest X'. Leave blank to turn maps off.",
-          "web_lookup": "Sends the question text to DuckDuckGo and Wikipedia."
+          "web_lookup": "Sends the question text to DuckDuckGo and Wikipedia.",
+          "control_entities": "Uses the names, aliases, areas and floors you set. Unlocking or opening a garage door always asks you to confirm."
         }
       }
     }

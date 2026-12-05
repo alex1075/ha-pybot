@@ -1,8 +1,10 @@
 """The PyBot Assist conversation agent.
 
-Order of answering a line (device control never gets here when the pipeline has
-"Prefer handling commands locally" on, which is the recommended setup):
+Order of answering a line (most device control is already handled by Home Assistant's own
+intents when the pipeline has "Prefer handling commands locally" on):
 
+0. the home's entities exposed to Assist: commands, questions and lists, by name, alias,
+   area or floor (entities.py), with a spoken "yes" needed to unlock or open a garage door;
 1. a tool the router recognises: weather, news, directions, nearby places;
 2. PyBot itself;
 3. when PyBot only has its "I don't know" floor and the line is a question, a web lookup
@@ -26,8 +28,10 @@ from homeassistant.util import dt as dt_util
 from homeassistant.util.unit_system import US_CUSTOMARY_SYSTEM
 
 from . import router, tools
+from .home import Home
 from .client import PyBotClient, PyBotError
 from .const import (
+    CONF_CONTROL,
     CONF_GOOGLE_KEY,
     CONF_LOG_TURNS,
     CONF_NEWS_FEED,
@@ -57,6 +61,7 @@ class PyBotConversationEntity(conversation.ConversationEntity, conversation.Abst
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
         self.entry = entry
+        self.home = Home(hass)
         self._attr_unique_id = entry.entry_id
         self._attr_device_info = {
             "identifiers": {(DOMAIN, entry.entry_id)},
@@ -88,7 +93,7 @@ class PyBotConversationEntity(conversation.ConversationEntity, conversation.Abst
     ) -> conversation.ConversationResult:
         start = time.perf_counter()
         text = user_input.text
-        reply, source = await self._answer(text, chat_log.conversation_id)
+        reply, source = await self._answer(text, chat_log.conversation_id, user_input.context)
         chat_log.async_add_assistant_content_without_tools(
             conversation.AssistantContent(agent_id=user_input.agent_id, content=reply)
         )
@@ -96,8 +101,15 @@ class PyBotConversationEntity(conversation.ConversationEntity, conversation.Abst
             await self._log_turn(text, reply, source, time.perf_counter() - start)
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
 
-    async def _answer(self, text: str, conversation_id: str) -> tuple[str, str]:
+    async def _answer(self, text: str, conversation_id: str, context) -> tuple[str, str]:
         opts = self._opts
+        # 0. the home's own entities, as exposed to Assist
+        if opts.get(CONF_CONTROL, True):
+            try:
+                if (reply := await self.home.answer(text, conversation_id, context)) is not None:
+                    return reply, "home"
+            except Exception:  # noqa: BLE001 - never lose a turn to the matcher
+                _LOGGER.exception("PyBot Assist entity matcher failed")
         session = async_get_clientsession(self.hass)
         key = opts.get(CONF_GOOGLE_KEY) or ""
         home = (self.hass.config.latitude, self.hass.config.longitude)

@@ -113,3 +113,56 @@ async def test_weather_tool_with_demo_entity(hass: HomeAssistant, aioclient_mock
     assert (await _ask(hass, entry, "what's the weather tomorrow")).startswith("Tomorrow: ")
     assert "outside" in await _ask(hass, entry, "what's the weather like")
     assert (await _ask(hass, entry, "will it rain tonight")).startswith("Tonight")
+
+
+async def _home(hass):
+    from homeassistant.setup import async_setup_component
+
+    assert await async_setup_component(hass, "input_boolean", {"input_boolean": {
+        "porch": {"name": "Porch light"}, "lockstate": {"name": "lock state", "initial": True}}})
+    assert await async_setup_component(hass, "lock", {"lock": [{
+        "platform": "template", "name": "Front door lock",
+        "value_template": "{{ is_state('input_boolean.lockstate', 'on') }}",
+        "lock": {"action": "input_boolean.turn_on", "target": {"entity_id": "input_boolean.lockstate"}},
+        "unlock": {"action": "input_boolean.turn_off", "target": {"entity_id": "input_boolean.lockstate"}},
+    }]})
+    await hass.async_block_till_done()
+    from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+
+    for eid in ("input_boolean.porch", "lock.front_door_lock"):
+        async_expose_entity(hass, "conversation", eid, True)
+
+
+async def test_controls_exposed_entity(hass: HomeAssistant, aioclient_mock):
+    await _home(hass)
+    mock_server(aioclient_mock)
+    entry = await _setup(hass, {CONF_WEB_LOOKUP: False})
+    assert await _ask(hass, entry, "turn on the porch light") == "Turned on Porch light."
+    assert hass.states.get("input_boolean.porch").state == "on"
+    assert await _ask(hass, entry, "is the porch light on") == "Porch light is on."
+    assert not any(c[1].path == "/turn" for c in aioclient_mock.mock_calls)
+
+
+async def test_unexposed_entity_is_left_alone(hass: HomeAssistant, aioclient_mock):
+    await _home(hass)
+    from homeassistant.components.homeassistant.exposed_entities import async_expose_entity
+
+    async_expose_entity(hass, "conversation", "input_boolean.porch", False)
+    mock_server(aioclient_mock, reply="Not sure what you mean.")
+    entry = await _setup(hass, {CONF_WEB_LOOKUP: False})
+    assert await _ask(hass, entry, "turn on the porch light") == "Not sure what you mean."
+    assert hass.states.get("input_boolean.porch").state == "off"
+
+
+async def test_unlock_asks_first(hass: HomeAssistant, aioclient_mock):
+    await _home(hass)
+    mock_server(aioclient_mock)
+    await _setup(hass, {CONF_WEB_LOOKUP: False})
+    agent_id = "conversation.pybot_assist"
+    first = await conversation.async_converse(hass, "unlock the front door", None, Context(), agent_id=agent_id)
+    assert first.response.speech["plain"]["speech"].startswith("Do you want me to unlock")
+    assert hass.states.get("lock.front_door_lock").state == "locked"
+    second = await conversation.async_converse(hass, "yes", first.conversation_id, Context(), agent_id=agent_id)
+    assert second.response.speech["plain"]["speech"] == "Unlocked Front door lock."
+    await hass.async_block_till_done()
+    assert hass.states.get("lock.front_door_lock").state == "unlocked"

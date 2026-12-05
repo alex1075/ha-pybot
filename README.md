@@ -6,7 +6,8 @@ A local, GPU-free conversation agent for Home Assistant built on Hugging Face's
 
 | You say | Who answers |
 |---|---|
-| "turn off the kitchen lights" | Home Assistant's own intents (with *Prefer handling commands locally*) |
+| "turn off the kitchen lights" | Home Assistant's own intents first (with *Prefer handling commands locally*) |
+| "turn on the lamp in the living room", "is the back door open?", "which lights are on?", "make it warmer in the bedroom", "lights off upstairs" | PyBot Assist's entity matcher: entities exposed to Assist, by name, alias, area and floor |
 | "will it rain this weekend?" | your `weather.*` entity's forecast |
 | "what's the latest news" / "news about Ukraine" | an RSS feed (BBC by default) / Google News search |
 | "how long to cycle to Portobello?" | Google Maps Routes API (optional key) |
@@ -16,6 +17,26 @@ A local, GPU-free conversation agent for Home Assistant built on Hugging Face's
 
 Every question and reply is appended to `/config/pybot_assist_turns.jsonl` (switchable), so
 you can see what PyBot misses and add rules for it.
+
+## Your entities
+
+PyBot Assist only sees entities you've exposed to Assist (Settings → Voice assistants →
+Expose). It reads their names, aliases, areas and floors fresh for every question, so a new
+device or alias works straight away without reloading. It can turn things on and off, open and
+close, lock, set brightness, colour and temperature (or nudge them: "warmer", "dimmer"), run
+scenes and scripts, report states ("is the back door open", "how warm is the kitchen", "where is
+Alex") and list things ("which lights are on", "are any windows open"). Replies use the name you
+said, so short aliases make them sound natural. Unlocking a lock, or opening a garage, door or
+gate cover, waits for a spoken "yes".
+
+## Why an App *and* an integration
+
+The **integration** is what Home Assistant treats as a conversation agent. It needs to run inside
+HA to see the registries, respect what's exposed to Assist, and call services as the person
+speaking. The **App** runs PyBot itself: about 640k lines of rules, around 120 MB of RAM, and
+seconds of pure-Python CPU on a hard question. Running that inside Core would hold Python's GIL
+and slow every automation while PyBot thinks. The integration on its own can still do the
+entities, weather, news, maps and web tools; it only needs the App for PyBot's chat.
 
 ## What to expect
 
