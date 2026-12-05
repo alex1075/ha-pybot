@@ -1,0 +1,21 @@
+name: PyBot server
+version: "0.1.0"
+slug: pybot
+description: Hugging Face's rule-based PyBot chatbot, kept warm for the PyBot Assist conversation agent
+url: https://github.com/alex1075/ha-pybot
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+ports:
+  8765/tcp: null
+ports_description:
+  8765/tcp: PyBot HTTP API on the host (not needed for Home Assistant itself)
+options:
+  token: ""
+  log_level: info
+schema:
+  token: password?
+  log_level: list(debug|info|warning|error)

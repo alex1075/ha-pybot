@@ -1,0 +1,20 @@
+{
+  "domain": "pybot_assist",
+  "name": "PyBot Assist",
+  "after_dependencies": [
+    "weather"
+  ],
+  "codeowners": [
+    "@alex1075"
+  ],
+  "config_flow": true,
+  "dependencies": [
+    "conversation"
+  ],
+  "documentation": "https://github.com/alex1075/ha-pybot",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/alex1075/ha-pybot/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

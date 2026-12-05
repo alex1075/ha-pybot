@@ -1,0 +1,38 @@
+name: Validate
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"
+
+jobs:
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          ignore: brands
+
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install pytest-homeassistant-custom-component hassil home-assistant-intents
+      - run: python -m pytest tests -q
+      - name: PyBot server against the pinned PyBot commit
+        run: |
+          git clone https://github.com/huggingface/pybot /tmp/pybot
+          git -C /tmp/pybot checkout 7d63c7fbebb44c7e466e5c8b5c1f341ab767929e
+          python -m venv /tmp/v && /tmp/v/bin/pip install pytest
+          PYBOT_DIR=/tmp/pybot /tmp/v/bin/python -m pytest pybot_server/test_server.py -q -c /dev/null
