@@ -57,7 +57,7 @@ def test_leaves_other_lines(text):
 def test_unlock_needs_confirmation():
     cmd, got = run("unlock the front door")
     assert cmd.action == "unlock" and cmd.confirm and got == ["lock.front"]
-    assert E.describe_confirm(cmd).startswith("Do you want me to unlock")
+    assert E.describe_confirm(cmd) == "Say yes to confirm: shall I unlock Front door lock?"
     assert E.is_yes("Yes please") and not E.is_yes("no")
 
 

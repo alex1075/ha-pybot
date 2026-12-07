@@ -160,7 +160,8 @@ async def test_unlock_asks_first(hass: HomeAssistant, aioclient_mock):
     await _setup(hass, {CONF_WEB_LOOKUP: False})
     agent_id = "conversation.pybot_assist"
     first = await conversation.async_converse(hass, "unlock the front door", None, Context(), agent_id=agent_id)
-    assert first.response.speech["plain"]["speech"].startswith("Do you want me to unlock")
+    assert first.response.speech["plain"]["speech"].endswith("shall I unlock Front door lock?")
+    assert first.continue_conversation  # the satellite keeps listening for the "yes"
     assert hass.states.get("lock.front_door_lock").state == "locked"
     second = await conversation.async_converse(hass, "yes", first.conversation_id, Context(), agent_id=agent_id)
     assert second.response.speech["plain"]["speech"] == "Unlocked Front door lock."

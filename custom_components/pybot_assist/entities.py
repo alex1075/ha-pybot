@@ -515,7 +515,8 @@ def describe_done(cmd: Command) -> str:
 def describe_confirm(cmd: Command) -> str:
     names = ", ".join(e.label for e in cmd.targets)
     verb = "unlock" if cmd.action == "unlock" else "open"
-    return f"Do you want me to {verb} {names}? Say yes to confirm."
+    # Ends with "?" on purpose: Home Assistant keeps a voice satellite listening only then.
+    return f"Say yes to confirm: shall I {verb} {names}?"
 
 
 def describe_query(cmd: Command) -> str:
