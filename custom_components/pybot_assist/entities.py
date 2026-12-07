@@ -66,7 +66,8 @@ class Command:
 # ------------------------------------------------------------------ words
 
 GENERIC = {"the", "a", "an", "my", "light", "lamp", "switch", "sensor", "plug", "socket", "status",
-           "door", "window", "radiator", "heating", "temperature", "on", "off", "in", "of", "and"}
+           "door", "window", "radiator", "heating", "temperature", "on", "off", "in", "of", "and",
+           "open", "closed", "shut", "is", "are"}
 
 DOMAIN_NOUNS = {
     "light": ("light",), "lamp": ("light",), "bulb": ("light",), "lighting": ("light",),

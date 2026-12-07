@@ -180,10 +180,16 @@ def parse_feed(xml_text: str, limit: int = 5) -> list[str]:
         root = ET.fromstring(xml_text)
     except ET.ParseError:
         return []
-    titles = [el.text for el in root.iter() if el.tag.split("}")[-1] == "title" and el.text]
-    # the first <title> belongs to the channel / feed itself
+    # only story titles: <item><title> (RSS) or <entry><title> (Atom), never the channel's or its logo's
+    titles = []
+    for el in root.iter():
+        if el.tag.split("}")[-1] in ("item", "entry"):
+            for child in el:
+                if child.tag.split("}")[-1] == "title" and child.text:
+                    titles.append(child.text)
+                    break
     out: list[str] = []
-    for title in titles[1:]:
+    for title in titles:
         title = html.unescape(title).strip()
         title = re.sub(r"\s+-\s+[^-]{2,40}$", "", title)  # Google News: "Headline - Source"
         if title and title not in out:

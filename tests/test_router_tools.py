@@ -61,7 +61,7 @@ def test_weather_lines():
 
 
 def test_feed_parsing():
-    rss = """<?xml version="1.0"?><rss><channel><title>BBC News</title>
+    rss = """<?xml version="1.0"?><rss><channel><title>BBC News</title><image><title>BBC News</title></image>
       <item><title>Storm hits Scotland - BBC</title></item>
       <item><title><![CDATA[Edinburgh &amp; Leith tram news]]></title></item>
       <item><title>Storm hits Scotland - BBC</title></item></channel></rss>"""

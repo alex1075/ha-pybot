@@ -45,6 +45,7 @@ ENTS = [
     L("binary_sensor.front_door_motion", "Front Door Motion", [], None, "off", device_class="motion"),
     L("binary_sensor.kitchen_front_door_door", "Front Door Door", [], "kitchen", "off", device_class="door"),
     L("binary_sensor.back_door", "Living Room Back Door Door", [], "living_room", "on", device_class="door"),
+    L("binary_sensor.heating_door_open", "Heating door open (debounced)", [], None, "off", device_class="opening"),
     L("sensor.bedroom_temperature", "Bedroom temperature", [], "bedroom", "18.4", unit_of_measurement="°C",
       device_class="temperature"),
     L("sensor.kitchen_temperature", "SHT40 temperature", [], "kitchen", "20.1", unit_of_measurement="°C"),
