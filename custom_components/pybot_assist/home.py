@@ -47,6 +47,11 @@ def snapshot(hass: HomeAssistant) -> tuple[list[E.Ent], list[E.Area]]:
     return ents, areas
 
 
+def _cap(text: str) -> str:
+    """Start a reply with a capital: aliases are often typed in lower case ("back door")."""
+    return text[:1].upper() + text[1:]
+
+
 class Home:
     """Understands lines about the home and remembers actions waiting for a 'yes'."""
 
@@ -69,9 +74,9 @@ class Home:
         if cmd is None:
             return None
         if cmd.action == "query":
-            return E.describe_query(cmd)
+            return _cap(E.describe_query(cmd))
         if cmd.action == "list":
-            return E.describe_list(cmd)
+            return _cap(E.describe_list(cmd))
         if cmd.confirm:
             self._pending[conversation_id] = (cmd, now + CONFIRM_SECONDS)
             return E.describe_confirm(cmd)
