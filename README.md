@@ -78,7 +78,7 @@ DuckDuckGo and Wikipedia.
 ## Developing
 
 ```
-pip install pytest-homeassistant-custom-component hassil home-assistant-intents
+pip install pytest-homeassistant-custom-component && pip install $(python scripts/ha_test_requirements.py)
 pytest tests                                    # integration, router, tools
 PYBOT_DIR=/path/to/pybot pytest pybot_server/test_server.py -c /dev/null   # server vs real PyBot
 ```

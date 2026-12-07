@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to the PyBot server",
-        "description": "Install the **PyBot server** app first, then use the hostname shown on its Info page (for example `http://local-pybot:8765` or `http://<hash>-pybot:8765`).",
+        "description": "Install the PyBot server app first, then use the hostname shown on its Info page, for example http://local-pybot:8765, or http://HASH-pybot:8765 when installed from the repository.",
         "data": {
           "url": "PyBot server URL",
           "token": "Token (only if set in the app)"
