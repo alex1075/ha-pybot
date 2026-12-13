@@ -59,7 +59,7 @@ class Home:
         self.hass = hass
         self._pending: dict[str, tuple[E.Command, float]] = {}
 
-    async def answer(self, text: str, conversation_id: str, context: Context) -> str | None:
+    async def answer(self, text: str, conversation_id: str, context: Context, device_id: str | None = None) -> str | None:
         """A reply if the line was about the home, else None."""
         now = time.monotonic()
         self._pending = {k: v for k, v in self._pending.items() if v[1] > now}
@@ -70,7 +70,10 @@ class Home:
                 return "OK, I've left it."
 
         ents, areas = snapshot(self.hass)
-        cmd = E.parse(text, ents, areas)
+        here = None
+        if device_id and (dev := dr.async_get(self.hass).async_get(device_id)):
+            here = dev.area_id  # the satellite's room
+        cmd = E.parse(text, ents, areas, here)
         if cmd is None:
             return None
         if cmd.action == "query":

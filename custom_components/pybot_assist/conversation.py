@@ -93,7 +93,7 @@ class PyBotConversationEntity(conversation.ConversationEntity, conversation.Abst
     ) -> conversation.ConversationResult:
         start = time.perf_counter()
         text = user_input.text
-        reply, source = await self._answer(text, chat_log.conversation_id, user_input.context)
+        reply, source = await self._answer(text, chat_log.conversation_id, user_input.context, user_input.device_id)
         chat_log.async_add_assistant_content_without_tools(
             conversation.AssistantContent(agent_id=user_input.agent_id, content=reply)
         )
@@ -101,12 +101,12 @@ class PyBotConversationEntity(conversation.ConversationEntity, conversation.Abst
             await self._log_turn(text, reply, source, time.perf_counter() - start)
         return conversation.async_get_result_from_chat_log(user_input, chat_log)
 
-    async def _answer(self, text: str, conversation_id: str, context) -> tuple[str, str]:
+    async def _answer(self, text: str, conversation_id: str, context, device_id: str | None = None) -> tuple[str, str]:
         opts = self._opts
         # 0. the home's own entities, as exposed to Assist
         if opts.get(CONF_CONTROL, True):
             try:
-                if (reply := await self.home.answer(text, conversation_id, context)) is not None:
+                if (reply := await self.home.answer(text, conversation_id, context, device_id)) is not None:
                     return reply, "home"
             except Exception:  # noqa: BLE001 - never lose a turn to the matcher
                 _LOGGER.exception("PyBot Assist entity matcher failed")

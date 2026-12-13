@@ -54,4 +54,7 @@ ENTS = [
     L("scene.movie", "Movie night", [], "living_room"),
     L("person.alex", "Alex", [], None, "not_home"),
     L("lock.front", "Front door lock", [], "kitchen", "locked"),
+    L("media_player.bravia", "Sony TV Living room TV", ["Living room TV"], "living_room", "playing"),
+    L("media_player.bravia_old", "Sony TV", [], None, "off"),
+    L("media_player.bedroom_tv", "Bedroom TV", [], "bedroom", "on"),
 ]

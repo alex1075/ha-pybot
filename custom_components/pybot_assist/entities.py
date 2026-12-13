@@ -53,7 +53,7 @@ class Area:
 
 @dataclass
 class Command:
-    action: str  # on off toggle open close lock unlock brightness temperature colour query list
+    action: str  # on off toggle open close lock unlock brightness temperature colour pause play query list
     targets: list[Ent]
     value: float | str | None = None
     relative: bool = False  # value is a +/- step, not an absolute
@@ -61,6 +61,7 @@ class Command:
     confirm: bool = False  # needs a "yes" before it runs
     kind: str | None = None  # for list: what was asked about ("lights", "doors")
     floor: bool = False  # where is a floor ("on the First Floor") rather than an area
+    heard: str | None = None  # the line as corrected for speech-to-text slips, when it was
 
 
 # ------------------------------------------------------------------ words
@@ -176,6 +177,10 @@ def read_action(t: str) -> tuple[str | None, float | str | None, bool]:
         return "unlock", None, False
     if re.search(r"^(?:please )?lock\b|\block (?:the|up)\b", t):
         return "lock", None, False
+    if re.search(r"^(?:please )?pause\b|\bpause (?:the|it|my)\b", t):
+        return "pause", None, False
+    if re.search(r"^(?:please )?(?:resume|unpause|carry on with)\b|^(?:please )?play (?:the |my )?(?:[\w ]+ )?(?:tv|television|telly|speaker)$", t):
+        return "play", None, False
     if re.search(r"\b(turn|switch|power|put|flick)\b.*\bon\b|\b(turn|switch|power) on\b|\b(activate|enable|start|run)\b", t):
         return "on", None, False
     if re.search(r"\b(turn|switch|power|shut|flick)\b.*\boff\b|\b(turn|switch|power) off\b|\b(deactivate|disable|stop|kill)\b", t):
@@ -191,6 +196,8 @@ def read_action(t: str) -> tuple[str | None, float | str | None, bool]:
         return "list", None, False
     if re.search(r"^(?:is|are|was|what|whats|what s|how|hows|how s|where|wheres|did|does|has|have|tell me|check|status)\b", t):
         return "query", None, False
+    if re.search(r"\b(?:on|off)$", t) and len(t.split()) <= 6:
+        return ("on" if t.endswith("on") else "off"), None, False  # "table light on"
     return None, None, False
 
 
@@ -235,6 +242,8 @@ def _supports(ent: Ent, action: str) -> bool:
         return d in ("cover", "valve", "lock") if action == "open" else d in ("cover", "valve")
     if action in ("lock", "unlock"):
         return d == "lock"
+    if action in ("pause", "play"):
+        return d == "media_player"
     if action in ("brightness", "colour"):
         return d == "light"
     if action == "temperature":
@@ -304,20 +313,90 @@ def score(ent: Ent, t_tokens: list[str], t_raw: list[str] | None = None) -> tupl
     return best
 
 
-def parse(text: str, ents: list[Ent], areas: list[Area]) -> Command | None:
-    """A Command for a line about the home, or None to leave the line to the other tools."""
+def parse(text: str, ents: list[Ent], areas: list[Area], here: str | None = None) -> Command | None:
+    """A Command for a line about the home, or None to leave the line to the other tools. A line
+    that names nothing is tried once more as speech-to-text may have misheard it ("table late on").
+    `here` is the area of the satellite that heard it: when the line names no place, things there come
+    first ("pause the tv" in the living room is the living room's TV)."""
+    if cmd := _parse_line(text, ents, areas, here):
+        return cmd
+    again = heard_as(text, ents, areas)
+    if again and (cmd := _parse_line(again, ents, areas, here)) and cmd.action not in ("query", "list"):
+        cmd.heard = again
+        return cmd
+    return None
+
+
+# ------------------------------------------------------------------ misheard lines
+
+# What Whisper makes of a short command's first word, with no context to go on.
+MISHEARD_START = [
+    (re.compile(r"^(?:please )?(?:post|paws|pours|pores|porch|paul s|pauls|paul|pause s|pa s)\b"), "pause"),
+    (re.compile(r"^(?:please )?(?:turned|ternal|tern)\b"), "turn"),
+]
+
+
+def sound(word: str) -> str:
+    """A rough sound key: first letter and the consonants after it, silent gh and repeats dropped
+    ("light" and "late" are both "lt"; "lamp" is "lmp")."""
+    w = re.sub(r"gh", "", word.lower())
+    w = w.replace("ph", "f").replace("ck", "k").replace("q", "k").replace("z", "s").replace("x", "ks")
+    out = w[:1]
+    for c in w[1:]:
+        c = "k" if c == "c" else c
+        if c in "aeiouyhw" or c == out[-1]:
+            continue
+        out += c
+    return out
+
+
+def heard_as(text: str, ents: list[Ent], areas: list[Area]) -> str | None:
+    """The line with likely mishearings put right, or None when nothing changed. Only a word that
+    is no name in the home and sounds like exactly one word of the home's names is changed, and
+    only in a line that already says at least one of them, so the television's chatter stays chatter."""
+    t = norm(text)
+    for pattern, verb in MISHEARD_START:
+        t = pattern.sub(verb, t, count=1)
+    vocab: set[str] = {"turn", "switch", "on", "off", "pause", "play", "light", "lamp", "tv"}
+    for e in ents:
+        for n in e.names:
+            vocab.update(norm(n).split())
+    for a in areas:
+        for n in (a.name, *a.aliases):
+            vocab.update(norm(n).split())
+    words = t.split()
+    if not any(w in vocab and w not in GENERIC for w in words):
+        return None
+    by_sound: dict[str, set[str]] = {}
+    for v in vocab:
+        if len(v) >= 3:
+            by_sound.setdefault(sound(v), set()).add(v)
+    fixed = []
+    for w in words:
+        alike = by_sound.get(sound(w), set()) if len(w) >= 3 and w not in vocab else set()
+        alike = {v for v in alike if abs(len(v) - len(w)) <= 2}
+        fixed.append(next(iter(alike)) if len(alike) == 1 else w)
+    out = " ".join(fixed)
+    return out if out != norm(text) else None
+
+
+def _parse_line(text: str, ents: list[Ent], areas: list[Area], here: str | None = None) -> Command | None:
     t = norm(text)
     tt = tokens(text)
     action, value, relative = read_action(t)
     if action is None:
         return None
     area_ids, where, is_floor = find_place(tt, areas)
+    # the satellite's own area, when the line names none
+    here_area = next((a for a in areas if a.area_id == here), None) if not area_ids else None
     hint = _domain_hint(tt)
     area_of = {e.entity_id: e.area_id for e in ents}
 
     # the area's own temperature/humidity sensor answers "how warm is the bedroom"
-    if action == "query" and area_ids and not is_floor and re.search(r"\b(temperature|warm|cold|hot|humid|humidity)\b", t):
-        area = next(a for a in areas if a.area_id == area_ids[0])
+    if action == "query" and ((area_ids and not is_floor) or here_area) \
+            and re.search(r"\b(temperature|warm|cold|hot|humid|humidity)\b", t):
+        area = here_area or next(a for a in areas if a.area_id == area_ids[0])
+        where = where or area.name
         sensor = area.humidity_entity_id if "humid" in t else area.temperature_entity_id
         if found := [e for e in ents if e.entity_id == sensor]:
             return Command("query", found, where=where, kind="area_climate")
@@ -335,6 +414,7 @@ def parse(text: str, ents: list[Ent], areas: list[Area]) -> Command | None:
     # named entities
     scored: list[tuple[int, int, Ent]] = []
     hint = hint | {"lock": {"lock"}, "unlock": {"lock"}, "temperature": {"climate", "water_heater"},
+                   "pause": {"media_player"}, "play": {"media_player"},
                    "brightness": {"light"}, "colour": {"light"}}.get(action, set())
     # The place is matched separately: "living room lights" is the lights of the Living Room,
     # so its words are taken out of both the line and each name before names are compared.
@@ -350,11 +430,15 @@ def parse(text: str, ents: list[Ent], areas: list[Area]) -> Command | None:
         said = next((orig for orig, n in kept if n == said), None)
         if s == 0 and place_only and e.domain in hint:
             s = 10
+        if s == 0 and action in ("pause", "play") and e.domain in hint and set(tt_rest) & set(DOMAIN_NOUNS) & {x for n in e.names for x in tokens(n)}:
+            s = 10  # "pause the tv": a media player with "TV" in its name, when nothing names one better
         if s == 0:
             continue
         if area_ids:
             named_there = place_only or any(set(tokens(n)) & place_words for n in e.names)
             s += 6 if (e.area_id in area_ids or named_there) else -4 if e.area_id else 0
+        elif here_area and e.area_id == here_area.area_id:
+            s += 6  # in the room the satellite is in
         if hint and e.domain in hint:
             s += 4
         elif hint and not any(DOMAIN_NOUNS.get(x) for x in tokens(said or "")):
@@ -375,7 +459,10 @@ def parse(text: str, ents: list[Ent], areas: list[Area]) -> Command | None:
     if scored and scored[0][0] >= 14:
         top = scored[0][0]
         targets = [e for s, _, e in scored if s == top]
-    elif (area_ids or plural_group) and hint and action != "query":
+    elif (area_ids or plural_group or here_area) and hint and action != "query":
+        if not area_ids and here_area and not re.search(r"\b(all|every|everything)\b", t):
+            # "turn off the lights" said in the living room: the living room's lights
+            area_ids, where = [here_area.area_id], here_area.name
         # "turn off the kitchen lights" with no entity of that name: everything of that kind there
         targets = [e for e in ents if e.domain in hint and _supports(e, action)
                    and (not area_ids or area_of.get(e.entity_id) in area_ids)]
@@ -385,6 +472,11 @@ def parse(text: str, ents: list[Ent], areas: list[Area]) -> Command | None:
             return None
     if not targets:
         return None
+    if action in ("pause", "play") and len(targets) > 1:
+        # of two TVs, pause the one playing (resume the one paused)
+        busy = [e for e in targets if e.state == ("playing" if action == "pause" else "paused")]
+        awake = [e for e in targets if e.state not in ("off", "standby", "unavailable", "unknown")]
+        targets = busy or awake or targets
 
     confirm = action == "unlock" or (
         action == "open" and any(e.domain == "cover" and e.device_class in SENSITIVE_COVER for e in targets)
@@ -489,7 +581,7 @@ def describe_list(cmd: Command) -> str:
 
 
 PAST = {"on": "Turned on", "off": "Turned off", "toggle": "Toggled", "open": "Opened", "close": "Closed",
-        "lock": "Locked", "unlock": "Unlocked"}
+        "lock": "Locked", "unlock": "Unlocked", "pause": "Paused", "play": "Resumed"}
 
 
 def describe_done(cmd: Command) -> str:
@@ -557,6 +649,8 @@ def service_calls(cmd: Command) -> list[tuple[str, str, dict, list[str]]]:
                 add(d, f"{a}_cover", {}, e.entity_id)
         elif a in ("lock", "unlock"):
             add(d, a, {}, e.entity_id)
+        elif a in ("pause", "play"):
+            add(d, f"media_{a}", {}, e.entity_id)
         elif a == "brightness":
             key = "brightness_step_pct" if cmd.relative else "brightness_pct"
             add(d, "turn_on", {key: max(-100, min(100, cmd.value))}, e.entity_id)

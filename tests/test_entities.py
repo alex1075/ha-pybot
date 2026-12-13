@@ -77,3 +77,77 @@ def test_service_calls():
     assert E.service_calls(cmd) == [("climate", "set_temperature", {"temperature": 19.0}, ["climate.bedroom"])]
     cmd, _ = run("activate movie night")
     assert E.service_calls(cmd) == [("scene", "turn_on", {}, ["scene.movie"])]
+
+
+# Lines as Whisper heard them in the living room (pybot_assist_turns.jsonl, December 2026), and what was said.
+@pytest.mark.parametrize(("heard", "action", "targets"), [
+    ("Post the TV.", "pause", ["media_player.bravia"]),  # pause the TV
+    ("Paul's Living Room TV.", "pause", ["media_player.bravia"]),  # pause living room TV
+    ("Table late on.", "on", ["light.table"]),  # table light on
+])
+def test_misheard_commands(heard, action, targets):
+    cmd, got = run(heard)
+    assert cmd is not None and cmd.action == action and got == targets
+    assert cmd.heard
+
+
+@pytest.mark.parametrize(("text", "action", "targets"), [
+    ("pause the tv", "pause", ["media_player.bravia"]),
+    ("pause the living room tv", "pause", ["media_player.bravia"]),
+    ("play the living room tv", "play", ["media_player.bravia"]),
+    ("resume the living room tv", "play", ["media_player.bravia"]),
+    ("table light on", "on", ["light.table"]),
+    ("living room lamp off", "off", ["light.living_room_lamp"]),
+    ("turn off the tv light", "off", ["light.tv"]),
+])
+def test_media_and_verbless(text, action, targets):
+    cmd, got = run(text)
+    assert cmd is not None and (cmd.action, got) == (action, targets)
+    assert cmd.heard is None
+
+
+# The television talking near the satellite: none of it may become a command.
+@pytest.mark.parametrize("chatter", [
+    "People do that.",
+    "And have to drink from a sippy cup like a toddler because straws are bad",
+    "Usually paranormal, but not always, and we try to debunk them together.",
+    "I'm going to turn it off and on again",
+    "The table is set",
+])
+def test_tv_chatter_is_not_a_command(chatter):
+    assert run(chatter)[0] is None
+
+
+def test_query_with_on_stays_a_query():
+    cmd, got = run("is the table light on")
+    assert cmd.action == "query" and got == ["light.table"]
+
+
+def test_service_for_pause():
+    cmd, _ = run("pause the tv")
+    assert E.service_calls(cmd) == [("media_player", "media_pause", {}, ["media_player.bravia"])]
+
+
+def run_in(text, here):
+    cmd = E.parse(text, ENTS, AREAS, here)
+    return cmd, (sorted(e.entity_id for e in cmd.targets) if cmd else None)
+
+
+# The satellite's room decides when the line names none.
+@pytest.mark.parametrize(("text", "here", "targets"), [
+    ("pause the tv", "living_room", ["media_player.bravia"]),
+    ("pause the tv", "bedroom", ["media_player.bedroom_tv"]),
+    ("Post the TV.", "bedroom", ["media_player.bedroom_tv"]),
+    ("turn off the lights", "bathroom", ["light.bathroom"]),
+    ("turn on the bedside lamp", "living_room", ["light.bedside"]),  # a clear name beats the room
+    ("pause the bedroom tv", "living_room", ["media_player.bedroom_tv"]),  # a named room beats the satellite's
+    ("how warm is it", "bedroom", ["sensor.bedroom_temperature"]),
+])
+def test_satellite_room(text, here, targets):
+    assert run_in(text, here)[1] == targets
+
+
+def test_all_the_lights_is_still_the_whole_house():
+    _, here = run_in("turn off all the lights", "bathroom")
+    _, nowhere = run("turn off all the lights")
+    assert here == nowhere and len(here) > 1
